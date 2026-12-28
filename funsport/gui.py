@@ -510,12 +510,19 @@ class App:
 
     def append_log(self, message):
         text = services.safe_text(message, self.secrets)
+        # 阅读旧日志时保留当前位置，滚回底部后自动恢复跟随。
+        follow = self.log_text.yview()[1] >= 1.0 or self.log_text.index("end-1c") == "1.0"
         self.log_text.configure(state="normal")
-        self.log_text.insert("end", datetime.now().strftime("%H:%M:%S ") + text + "\n")
-        if int(self.log_text.index("end-1c").split(".")[0]) > 600:
-            self.log_text.delete("1.0", "101.0")
-        self.log_text.see("end")
-        self.log_text.configure(state="disabled")
+        try:
+            self.log_text.insert("end", datetime.now().strftime("%H:%M:%S ") + text + "\n")
+            # 排除 Tk 自带的尾部空行。单条多行消息也要一次裁到上限。
+            lines = int(self.log_text.index("end-1c").split(".")[0]) - 1
+            if lines > 600:
+                self.log_text.delete("1.0", f"{lines - 600 + 1}.0")
+            if follow:
+                self.log_text.see("end")
+        finally:
+            self.log_text.configure(state="disabled")
 
     def clear_log(self):
         self.log_text.configure(state="normal")

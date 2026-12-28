@@ -14,6 +14,26 @@ from funsport.gui_services import run_parameters
 class GuiTests(IsolatedCase):
     """验证窗口状态机，不测试第三方服务的有效性。"""
 
+    def test_log_scroll(self):
+        log = self.app.log_text
+        self.app.append_log("first")
+        with patch.object(log, "yview", return_value=(0.1, 0.4)), patch.object(log, "see") as see:
+            self.app.append_log("second")
+            see.assert_not_called()
+        with patch.object(log, "yview", return_value=(0.8, 1.0)), patch.object(log, "see") as see:
+            self.app.append_log("third")
+            see.assert_called_once_with("end")
+
+    def test_log_limit(self):
+        self.app.clear_log()
+        self.app.append_log("\n".join(f"line {i}" for i in range(850)))
+        log = self.app.log_text
+        lines = log.get("1.0", "end-1c").splitlines()
+        self.assertEqual(len(lines), 600)
+        self.assertEqual(lines[0], "line 250")
+        self.assertEqual(lines[-1], "line 849")
+        self.assertEqual(log.cget("state"), "disabled")
+
     def test_account_change_clears_all_views(self):
         """保存新账号或校园配置后，不保留上一个账号的详情和查询结果。"""
         self.app.rrid.set("123")
